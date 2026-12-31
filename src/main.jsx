@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { Analytics } from '@vercel/analytics/react';
 import { Home, Test, Register, Application, Verify } from './pages/Candidate.jsx';
 import Admin from './pages/Admin.jsx';
 import Find from './pages/Find.jsx';
@@ -34,6 +35,7 @@ const NotFound = () => (
 
 createRoot(document.getElementById('root')).render(
   <BrowserRouter basename={import.meta.env.BASE_URL}>
+    <Analytics />
     <PageChange />
     <a className="skip" href="#content">Skip to content</a>
     <header className="topbar">
