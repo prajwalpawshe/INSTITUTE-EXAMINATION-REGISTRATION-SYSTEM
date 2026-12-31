@@ -8,6 +8,7 @@ import '@fontsource-variable/fraunces/full-italic.css';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
 import './styles.css';
+import './theme.css';
 
 const TITLES = { '': 'Exam information', test: 'Screening test', register: 'Registration', application: 'Your application', verify: 'Verify admit card', admin: 'Admin' };
 

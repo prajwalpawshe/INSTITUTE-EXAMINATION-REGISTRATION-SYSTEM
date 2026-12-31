@@ -1,0 +1,84 @@
+/* Navy glass theme with glow. Remove its import in main.jsx to get the light design back. */
+:root {
+  color-scheme: dark;
+  --ink: #f2f6ff; --text: #c7d3ee; --muted: #93a4c8; --line: rgb(148 180 255 / .18);
+  --bg: #060d22; --card: rgb(255 255 255 / .055); --navy: #0a1533;
+  --brand: #2f6bff; --brand-dark: #1b3fae; --brand-soft: rgb(76 134 255 / .18);
+  --accent: #7db4ff; --glow: 0 0 24px rgb(64 128 255 / .45);
+  --shadow: 0 10px 40px rgb(0 4 20 / .45), inset 0 1px 0 rgb(255 255 255 / .08);
+}
+html { background: var(--bg); }
+body { background: transparent; }
+/* Fixed layer of soft light behind the glass. */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1;
+  background:
+    radial-gradient(60vmax 45vmax at 8% 0%, rgb(47 107 255 / .34), transparent 65%),
+    radial-gradient(50vmax 40vmax at 100% 30%, rgb(111 76 255 / .24), transparent 65%),
+    radial-gradient(55vmax 45vmax at 30% 110%, rgb(0 170 255 / .20), transparent 65%),
+    linear-gradient(180deg, #081231, #050a1b);
+}
+
+/* Glass surfaces */
+.card, .facts div, fieldset, .faq details, .scroll {
+  background: var(--card); border-color: var(--line);
+  -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%);
+}
+.topbar { background: rgb(7 15 40 / .66); border-color: var(--line); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+footer { background: rgb(4 9 26 / .7); border-top: 1px solid var(--line); }
+.facts .alert { background: rgb(240 68 56 / .14); border-color: rgb(253 162 155 / .45); }
+.hero {
+  position: relative; border: 1px solid rgb(140 180 255 / .28);
+  background: linear-gradient(125deg, rgb(20 42 100 / .85), rgb(29 66 170 / .65) 55%, rgb(47 107 255 / .55));
+  box-shadow: 0 0 60px rgb(47 107 255 / .28), inset 0 1px 0 rgb(255 255 255 / .14);
+}
+
+/* Glow */
+.card:hover, .facts div:hover, .faq details:hover, fieldset:hover { border-color: rgb(125 180 255 / .45); box-shadow: var(--shadow), 0 0 28px rgb(64 128 255 / .22); }
+.card, .facts div, .faq details, fieldset { transition: border-color .2s, box-shadow .2s, transform .15s; }
+h1 .accent, h2 .accent, h3 .accent, .brand .accent { color: var(--accent); text-shadow: 0 0 18px rgb(94 160 255 / .65); }
+.hero .accent { color: #ffd666; text-shadow: 0 0 22px rgb(255 200 70 / .55); }
+.brand { color: var(--ink); }
+.logo { box-shadow: var(--glow); }
+button, .button, .links a.cta { box-shadow: 0 0 18px rgb(47 107 255 / .45); }
+button:hover:not(:disabled), .button:hover, .links a.cta:hover { background: #4a81ff; box-shadow: 0 0 30px rgb(74 129 255 / .75); }
+button:disabled { box-shadow: none; }
+.roll, .total strong, .facts strong, .date-head strong { color: #fff; text-shadow: 0 0 20px rgb(94 160 255 / .55); }
+.steps .done span, .steps .active span { box-shadow: var(--glow); }
+.ticket { border-top-color: var(--accent); }
+.code { color: var(--accent); text-shadow: var(--glow); }
+
+/* Controls */
+a { color: var(--accent); }
+input:not([type=radio]):not([type=checkbox]), select, textarea { color: var(--ink); background: rgb(3 9 28 / .55); border-color: rgb(148 180 255 / .26); }
+input:focus, select:focus, textarea:focus { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px rgb(94 160 255 / .25), 0 0 20px rgb(94 160 255 / .35); }
+input[readonly] { background: rgb(255 255 255 / .04) !important; }
+option { background: #0c1838; color: var(--ink); }
+button.ghost { background: rgb(255 255 255 / .06); color: var(--ink); border-color: var(--line); box-shadow: none; }
+button.ghost:hover:not(:disabled) { background: rgb(255 255 255 / .12); }
+button.tab { box-shadow: none; }
+button.tab:hover:not(:disabled) { background: none; box-shadow: none; }
+button.tab.active { color: var(--accent); border-bottom-color: var(--accent); text-shadow: var(--glow); }
+.links a:hover { background: rgb(255 255 255 / .07); }
+.links a.active { color: #fff; }
+.links a.cta, .links a.cta.active, .links a.cta:hover { color: #fff; }
+.button.light { background: #fff; color: #12296b; box-shadow: 0 0 26px rgb(255 255 255 / .35); }
+.button.light:hover { background: #e6eeff; }
+.button.outline { background: rgb(255 255 255 / .08); box-shadow: none; }
+.button.outline:hover { background: rgb(255 255 255 / .18); }
+
+/* Tables, badges, messages */
+th { background: rgb(255 255 255 / .06); }
+tbody tr:hover { background: rgb(94 160 255 / .08); }
+.badge.good, .mark.good { background: rgb(18 183 106 / .16); color: #6ce9a6; }
+.badge.warn { background: rgb(247 144 9 / .16); color: #fec84b; }
+.badge.bad, .mark.bad { background: rgb(240 68 56 / .16); color: #fda29b; }
+.checklist li::before { color: #6ce9a6; }
+.num { background: rgb(247 144 9 / .16); color: #fec84b; }
+.notice { border-color: var(--line); }
+.notice.demo { background: rgb(247 144 9 / .12); border-color: rgb(254 200 75 / .4); color: #fde7b0; }
+.error { background: rgb(240 68 56 / .12); border-color: rgb(253 162 155 / .35); color: #fda29b; }
+.timer { background: rgb(12 28 70 / .85); border: 1px solid var(--line); box-shadow: var(--glow); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.timer.low { background: rgb(180 35 24 / .9); }
+.skip:focus { color: #0a1533; }
+.process li::before, .timeline li::marker { color: var(--accent); }
