@@ -20,7 +20,7 @@ const gateway: Gateway = {
 before(async () => {
   db = await openDb();
   handle = createHandler({
-    rpc: db.rpc, gateway, siteUrl: 'http://site',
+    rpc: db.rpc, gateway, siteUrl: 'http://site', emailConfigured: true,
     mail: async (m) => { mails.push(m); return 'id'; },
     authUser: async (t) => (t === 'good' ? 'dev-admin' : null),
   });
@@ -78,9 +78,17 @@ async function webhook(order: string, paymentId: string, eventId: string, secret
 const slots = async () => (await call('GET', '/exam')).data.slots;
 
 test('CORS allows the origin even when the site is under a path', async () => {
-  const h = createHandler({ rpc: db.rpc, gateway, siteUrl: 'https://user.github.io/repo', mail: async () => '', authUser: async () => null });
+  const h = createHandler({ rpc: db.rpc, gateway, siteUrl: 'https://user.github.io/repo', mail: async () => '', emailConfigured: true, authUser: async () => null });
   const res = await h(new Request('http://x/api/exam', { method: 'OPTIONS' }));
   assert.equal(res.headers.get('access-control-allow-origin'), 'https://user.github.io');
+});
+
+test('CORS also allows listed extra addresses, and no others', async () => {
+  const h = createHandler({ rpc: db.rpc, gateway, siteUrl: 'https://main.example', extraOrigins: ['https://other.example/'], mail: async () => '', emailConfigured: true, authUser: async () => null });
+  const allow = async (origin: string) =>
+    (await h(new Request('http://x/api/exam', { headers: { origin } }))).headers.get('access-control-allow-origin');
+  assert.equal(await allow('https://other.example'), 'https://other.example');
+  assert.equal(await allow('https://evil.example'), 'https://main.example');
 });
 
 test('registration cannot skip the screening test', async () => {
@@ -111,6 +119,29 @@ test('photo and signature are required, checked and kept private', async () => {
   assert.ok(stored.photo.startsWith('/9j/') && stored.signature.startsWith('/9j/'));
   const view = (await call('GET', `/applications/${ok.id}`, undefined, { 'x-access-token': ok.access_token })).data;
   assert.equal(view.photo, undefined);
+});
+
+test('find my application: link goes to the inbox only, with a limit', async () => {
+  const app = await apply('lost@x.com');
+  const before = mails.length;
+  const r = await call('POST', '/find', { email: 'LOST@x.com' });
+  assert.deepEqual(r.data, { sent: true });
+  assert.ok(mails.at(-1)!.text.includes(app.id));
+  assert.deepEqual((await call('POST', '/find', { email: 'nobody@x.com' })).data, { sent: true });
+  assert.equal(mails.length, before + 1);
+  for (let i = 0; i < 4; i++) await call('POST', '/find', { email: 'lost@x.com' });
+  assert.match((await call('POST', '/find', { email: 'lost@x.com' })).data.error, /Too many/);
+});
+
+test('find my application without email: every detail must match', async () => {
+  const app = await apply('demo@x.com');
+  const h = createHandler({ rpc: db.rpc, gateway, siteUrl: 'http://site', mail: async () => '', emailConfigured: false, authUser: async () => null });
+  const find = async (body: object) => (await h(new Request('http://x/api/find', { method: 'POST', body: JSON.stringify(body) }))).json();
+  const good = { email: 'demo@x.com', dob: '2008-04-02', phone: '+919876543210' };
+  assert.equal((await find(good)).matches[0].id, app.id);
+  assert.equal((await find({ ...good, dob: '2008-04-03' })).matches.length, 0);
+  assert.equal((await find({ ...good, phone: '9876500000' })).matches.length, 0);
+  assert.match((await find({ email: 'demo@x.com' })).error, /date of birth/);
 });
 
 test('payment confirms once: one roll number and one email despite repeats', async () => {

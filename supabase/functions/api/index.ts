@@ -26,6 +26,8 @@ Deno.serve(createHandler({
     : razorpay(env('RAZORPAY_KEY_ID'), env('RAZORPAY_KEY_SECRET'), env('RAZORPAY_WEBHOOK_SECRET')),
   mail: emailOff ? async () => { throw new Error('Email is not configured'); }
     : resendMailer(env('RESEND_API_KEY'), env('EMAIL_FROM')),
+  emailConfigured: !emailOff,
+  extraOrigins: (Deno.env.get('ALLOWED_ORIGINS') ?? '').split(',').map((v: string) => v.trim()).filter(Boolean),
   siteUrl: env('SITE_URL').replace(/\/$/, ''),
   async authUser(token) {
     const { data, error } = await db.auth.getUser(token);

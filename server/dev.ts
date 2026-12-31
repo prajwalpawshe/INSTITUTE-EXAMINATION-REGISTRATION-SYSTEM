@@ -25,6 +25,7 @@ const handle = createHandler({
     console.log(`email -> ${m.to}: ${m.subject} (${data}/outbox/${id}.txt)`);
     return id;
   },
+  emailConfigured: true,
   siteUrl: 'http://localhost:5173',
   authUser: async (token) => (token === password ? 'dev-admin' : null),
 });

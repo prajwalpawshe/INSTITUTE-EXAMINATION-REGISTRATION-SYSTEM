@@ -1,11 +1,15 @@
-import { admitCardPdf, emailFor, hmacHex, signatureMatches } from './services.ts';
+import { admitCardPdf, emailFor, hmacHex, signatureMatches, statusLink } from './services.ts';
 import type { App, Gateway, Mailer } from './services.ts';
 
 export type Deps = {
   rpc(fn: string, args?: Record<string, unknown>): Promise<any>;
   gateway: Gateway;
   mail: Mailer;
+  /** False only on a demo without an email provider. */
+  emailConfigured: boolean;
   siteUrl: string;
+  /** Other addresses the same site is served from. */
+  extraOrigins?: string[];
   /** Returns the admin's user id for a valid token, otherwise null. */
   authUser(token: string): Promise<string | null>;
 };
@@ -230,6 +234,33 @@ export function createHandler(deps: Deps) {
         p_photo: cleanImage(body.photo, 'photograph', 120_000), p_signature: cleanImage(body.signature, 'signature', 60_000),
       }));
     }
+    if (is('GET', 'find')) return json({ by_email: deps.emailConfigured });
+    if (is('POST', 'find')) {
+      const email = String(body.email ?? '').trim().toLowerCase();
+      if (!/^\S+@\S+\.\S+$/.test(email)) throw bad('Enter a valid email address.');
+      if (!deps.emailConfigured) {
+        // No way to email a link, so all three details have to match.
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(body.dob)) || !/^\+?\d{10,14}$/.test(String(body.phone))) {
+          throw bad('Enter your date of birth and mobile number.');
+        }
+        return json({ matches: await rpc('find_applications', { p_email: email, p_dob: body.dob, p_phone: body.phone }) });
+      }
+      // The link goes only to the inbox, and the reply never says whether one exists.
+      const found: App[] = await rpc('find_applications', { p_email: email });
+      if (found.length) {
+        const links = found.map((a) => `${a.roll_number ?? a.reference} (${a.status.replace('_', ' ')})\n${statusLink(siteUrl, a)}`);
+        let status = 'sent', ref: string | null = null;
+        try {
+          ref = await deps.mail({ to: email, subject: 'Your examination application link',
+            text: ['Here is your application link. Keep it private.', '', ...links, '', 'If you did not ask for this, ignore this email.'].join('\n') });
+        } catch (e) {
+          console.error('email failed', e);
+          status = 'failed';
+        }
+        await rpc('log_email', { p_app: found[0].id, p_to: email, p_template: 'find_link', p_status: status, p_ref: ref });
+      }
+      return json({ sent: true });
+    }
     if (is('GET', 'verify/:id')) return json(await rpc('verify_admit', { p_token: b }));
 
     if (a === 'applications' && b) {
@@ -273,7 +304,9 @@ export function createHandler(deps: Deps) {
     throw new HttpError(404, 'Not found');
   }
 
-  return async (req: Request): Promise<Response> => {
+  const allowed = new Set((deps.extraOrigins ?? []).map((u) => new URL(u).origin));
+
+  async function respond(req: Request): Promise<Response> {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
     try {
       return await route(req);
@@ -286,5 +319,13 @@ export function createHandler(deps: Deps) {
       console.error(e);
       return json({ error: 'Something went wrong. Please try again.' }, 500);
     }
+  }
+
+  return async (req: Request): Promise<Response> => {
+    const res = await respond(req);
+    const origin = req.headers.get('origin');
+    if (origin && allowed.has(origin)) res.headers.set('access-control-allow-origin', origin);
+    res.headers.set('vary', 'origin');
+    return res;
   };
 }

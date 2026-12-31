@@ -209,7 +209,9 @@ input[type=file] { padding: 8px !important; font-size: 13px !important; }
   .timer { top: 8px; }
   .wrap { padding: 0 16px; }
   .links { width: 100%; justify-content: space-between; padding-bottom: 8px; }
-  .links a { padding: 7px 10px; }
+  .links { flex-wrap: wrap; justify-content: flex-start; }
+  .links a { padding: 6px 7px; font-size: 13px; }
+  .links a.cta { margin-left: auto; }
   .foot { grid-template-columns: 1fr; }
   .columns, .grid { grid-template-columns: 1fr; }
   .hero { padding: 30px 22px 56px; }

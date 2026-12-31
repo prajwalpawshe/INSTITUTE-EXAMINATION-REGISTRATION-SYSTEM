@@ -131,7 +131,7 @@ export function Home() {
       <h2><Title text="Frequently asked questions" /></h2>
       <div className="faq">
         {[['How many times can I take the screening test?', `Up to ${c.max_attempts} attempts per email address.`],
-          ['How do I return to my application?', 'Bookmark your application page after saving your details. Its address is your private access, so do not share it.'],
+          ['How do I return to my application?', 'Use My application in the menu. You can also bookmark your application page; its address is private, so do not share it.'],
           ['What if my payment fails?', 'You can try again while your seat is held. If money was deducted but you have no Roll Number, contact the institute with your payment reference.'],
           ['Can I change my exam date?', 'Before paying, choose another available date. After confirmation, contact the institute.'],
           ['Is the fee refundable?', c.refund_policy]].map(([q, a]) => (
@@ -270,6 +270,7 @@ export function Register() {
         <h1>Registration</h1>
         <p>Step 1 is a short screening test. The registration form opens when you pass it.</p>
         <Link className="button" to="/test">Start screening test</Link>
+        <p className="muted">Already registered? <Link to="/find">Find your application</Link></p>
       </div>
     </div>
   );

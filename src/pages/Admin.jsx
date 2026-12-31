@@ -2,9 +2,16 @@ import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { api, download, rupees } from '../api.js';
 
-const supabase = import.meta.env.VITE_SUPABASE_URL
-  ? createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY)
-  : null;
+// A wrong or missing setting must not take down the whole site.
+let supabase = null;
+let setupError = '';
+if (import.meta.env.VITE_SUPABASE_URL) {
+  try {
+    supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY);
+  } catch (e) {
+    setupError = `Admin sign-in is not set up correctly: ${e.message}`;
+  }
+}
 
 const TABS = ['Overview', 'Candidates', 'Payments', 'Slots', 'Questions', 'Settings', 'Attendance', 'Audit'];
 
@@ -50,6 +57,7 @@ function Login({ onToken, note }) {
   const [error, setError] = useState('');
   async function submit(e) {
     e.preventDefault();
+    if (setupError) return setError(setupError);
     if (!supabase) return onToken(password);
     const { data, error: err } = await supabase.auth.signInWithPassword({ email, password });
     if (err) setError(err.message); else onToken(data.session.access_token);

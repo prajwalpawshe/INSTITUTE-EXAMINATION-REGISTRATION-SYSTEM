@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { Home, Test, Register, Application, Verify } from './pages/Candidate.jsx';
 import Admin from './pages/Admin.jsx';
+import Find from './pages/Find.jsx';
 import '@fontsource-variable/fraunces/full.css';
 import '@fontsource-variable/fraunces/full-italic.css';
 import '@fontsource-variable/inter';
@@ -10,7 +11,7 @@ import '@fontsource-variable/jetbrains-mono';
 import './styles.css';
 import './theme.css';
 
-const TITLES = { '': 'Exam information', test: 'Screening test', register: 'Registration', application: 'Your application', verify: 'Verify admit card', admin: 'Admin' };
+const TITLES = { '': 'Exam information', test: 'Screening test', register: 'Registration', find: 'Find my application', application: 'Your application', verify: 'Verify admit card', admin: 'Admin' };
 
 // New page: update the tab title and start at the top.
 function PageChange() {
@@ -44,7 +45,7 @@ createRoot(document.getElementById('root')).render(
           <span>Examination <span className="accent">Registration</span></span>
         </Link>
         <nav className="links" aria-label="Main">
-          <NavLink to="/" end>Exam info</NavLink><NavLink to="/test">Screening test</NavLink><NavLink to="/register" className="cta">Register</NavLink>
+          <NavLink to="/" end>Exam info</NavLink><NavLink to="/test">Screening test</NavLink><NavLink to="/find">My application</NavLink><NavLink to="/register" className="cta">Register</NavLink>
         </nav>
       </div>
     </header>
@@ -54,6 +55,7 @@ createRoot(document.getElementById('root')).render(
         <Route path="/test" element={<Test />} />
         <Route path="/register" element={<Register />} />
         <Route path="/application/:id" element={<Application />} />
+        <Route path="/find" element={<Find />} />
         <Route path="/verify/:token" element={<Verify />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="*" element={<NotFound />} />
@@ -62,7 +64,7 @@ createRoot(document.getElementById('root')).render(
     <footer>
       <div className="wrap foot">
         <div><strong>Examination Registration</strong><p>Online screening, registration, seat booking and admit cards.</p></div>
-        <div><strong>Candidates</strong><Link to="/">Exam information</Link><Link to="/test">Screening test</Link><Link to="/register">Register</Link></div>
+        <div><strong>Candidates</strong><Link to="/">Exam information</Link><Link to="/test">Screening test</Link><Link to="/register">Register</Link><Link to="/find">Find my application</Link></div>
         <div><strong>Institute</strong><Link to="/admin">Staff sign in</Link></div>
       </div>
       <div className="wrap legal">© {new Date().getFullYear()} Examination Registration</div>
