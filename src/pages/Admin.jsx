@@ -235,10 +235,12 @@ function Settings({ over, call, act }) {
 function Attendance({ over, call, act }) {
   const [roll, setRoll] = useState('');
   const [slot, setSlot] = useState('');
+  const [person, setPerson] = useState(null);
   async function mark(e) {
     e.preventDefault();
+    setPerson(null);
     const ok = await act(() => call('/attendance', { body: { roll_number: roll, slot_id: slot } }),
-      (a) => `${a.full_name} (${a.roll_number}) ${a.already_marked ? 'was ALREADY marked present' : 'marked present'}.`);
+      (a) => (setPerson(a), `${a.full_name} (${a.roll_number}) ${a.already_marked ? 'was ALREADY marked present' : 'marked present'}.`));
     if (ok) setRoll('');
   }
   return (
@@ -248,6 +250,12 @@ function Attendance({ over, call, act }) {
         {over.slots.map((s) => <option key={s.id} value={s.id}>{slotName(s)}</option>)}</select></label>
       <label>Roll Number<input required value={roll} onChange={(e) => setRoll(e.target.value)} placeholder="INST-2027-000001" /></label>
       <button>Mark present</button>
+      {person && (
+        <div className="card center">
+          {person.photo ? <img className="id-photo" src={`data:image/jpeg;base64,${person.photo}`} alt={person.full_name} /> : <p className="muted">No photo on file.</p>}
+          <h3>{person.full_name}</h3><p>{person.roll_number}</p>
+        </div>
+      )}
     </form>
   );
 }

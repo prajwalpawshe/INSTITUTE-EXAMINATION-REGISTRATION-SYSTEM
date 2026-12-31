@@ -33,6 +33,7 @@ async function call(method: string, path: string, body?: unknown, headers: Recor
   const type = res.headers.get('content-type') ?? '';
   return { status: res.status, data: type.includes('json') ? await res.json() : new Uint8Array(await res.arrayBuffer()) as any };
 }
+const jpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=';
 const admin = { authorization: 'Bearer good' };
 
 async function passTest(email: string) {
@@ -53,7 +54,7 @@ const form = (email: string) => ({
 
 async function apply(email: string) {
   const { token } = await passTest(email);
-  const r = await call('POST', '/applications', { data: form(email), token });
+  const r = await call('POST', '/applications', { data: form(email), token, photo: jpeg, signature: jpeg });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   return { id: r.data.id as string, headers: { 'x-access-token': r.data.access_token as string } };
 }
@@ -83,7 +84,7 @@ test('CORS allows the origin even when the site is under a path', async () => {
 });
 
 test('registration cannot skip the screening test', async () => {
-  const r = await call('POST', '/applications', { data: form('skip@x.com') });
+  const r = await call('POST', '/applications', { data: form('skip@x.com'), photo: jpeg, signature: jpeg });
   assert.equal(r.status, 400);
   assert.match(r.data.error, /screening test/);
 });
@@ -96,6 +97,20 @@ test('screening: failing gives no token and attempts are limited', async () => {
     assert.equal(r.token, null);
   }
   assert.match((await call('POST', '/test/start', { email: 'FAIL@x.com' })).data.error, /No screening attempts/);
+});
+
+test('photo and signature are required, checked and kept private', async () => {
+  const { token } = await passTest('img@x.com');
+  const send = (photo?: string, signature?: string) => call('POST', '/applications', { data: form('img@x.com'), token, photo, signature });
+  assert.match((await send(undefined, jpeg)).data.error, /photograph/);
+  assert.match((await send(jpeg)).data.error, /signature/);
+  assert.match((await send('data:image/jpeg;base64,aGVsbG8=', jpeg)).data.error, /not a valid JPEG/);
+  assert.match((await send(jpeg, 'data:image/jpeg;base64,/9j/' + 'A'.repeat(90_000))).data.error, /too large/);
+  const ok = (await send(jpeg, jpeg)).data;
+  const stored = await db.rpc('get_application_files', { p_id: ok.id });
+  assert.ok(stored.photo.startsWith('/9j/') && stored.signature.startsWith('/9j/'));
+  const view = (await call('GET', `/applications/${ok.id}`, undefined, { 'x-access-token': ok.access_token })).data;
+  assert.equal(view.photo, undefined);
 });
 
 test('payment confirms once: one roll number and one email despite repeats', async () => {
@@ -158,6 +173,7 @@ test('admin: auth, search, export, move, attendance, cancel', async () => {
   const target = (await slots())[2];
   assert.equal((await call('POST', `/admin/applications/${list[0].id}/move`, { slot_id: target.id }, admin)).status, 200);
   const roll = { roll_number: list[0].roll_number };
+  assert.ok(list[0].photo === undefined, 'lists must not carry images');
   assert.equal((await call('POST', '/admin/attendance', roll, admin)).data.already_marked, false);
   assert.equal((await call('POST', '/admin/attendance', roll, admin)).data.already_marked, true);
   assert.equal((await call('POST', `/admin/applications/${list[0].id}/cancel`, { reason: 'Requested' }, admin)).status, 200);

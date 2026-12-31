@@ -35,7 +35,7 @@ createServer(async (req, res) => {
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 100_000) return void res.writeHead(413).end();
+    if (size > 400_000) return void res.writeHead(413).end();
     chunks.push(chunk);
   }
   const response = await handle(new Request(`http://localhost:${PORT}${req.url}`, {

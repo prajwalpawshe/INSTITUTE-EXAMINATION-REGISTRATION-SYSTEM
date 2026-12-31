@@ -170,10 +170,26 @@ export async function admitCardPdf(a: App, site: string): Promise<Uint8Array> {
   line(L, 585, L + 383, 585);
   cell('Email address', a.email, L, 569, 370);
 
+  // Draws an uploaded image centred inside a box; false if missing or unreadable.
+  const picture = async (data: string | undefined, x: number, y: number, width: number, height: number) => {
+    if (!data) return false;
+    try {
+      const img = await doc.embedJpg(`data:image/jpeg;base64,${data}`);
+      const size = img.scaleToFit(width, height);
+      page.drawImage(img, { x: x + (width - size.width) / 2, y: y + (height - size.height) / 2, ...size });
+      return true;
+    } catch (e) {
+      console.error('could not embed image', e);
+      return false;
+    }
+  };
   rect(438, 599, 117, 129);
-  centre('Affix recent', 496.5, 668, 8.5, font, grey);
-  centre('passport photograph', 496.5, 656, 8.5, font, grey);
+  if (!(await picture(a.photo, 440, 601, 113, 125))) {
+    centre('Affix recent', 496.5, 668, 8.5, font, grey);
+    centre('passport photograph', 496.5, 656, 8.5, font, grey);
+  }
   rect(438, 545, 117, 46);
+  await picture(a.signature, 442, 559, 109, 29);
   centre("Candidate's signature", 496.5, 550, 7.5, font, grey);
 
   // Schedule

@@ -1,5 +1,5 @@
 // Postgres inside Node (PGlite), loaded with the same SQL that Supabase runs.
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 
 export async function openDb(dir?: string) {
@@ -11,6 +11,9 @@ export async function openDb(dir?: string) {
     }
     await db.exec("insert into admin_users values ('dev-admin', 'admin')");
   }
+  // Later migrations are written to be repeatable, so existing local data picks them up.
+  const folder = new URL('../supabase/migrations/', import.meta.url);
+  for (const f of (await readdir(folder)).sort().slice(1)) await db.exec(await readFile(new URL(f, folder), 'utf8'));
   async function rpc(fn: string, args: Record<string, unknown> = {}) {
     const names = Object.keys(args);
     const list = names.map((n, i) => `${n} => $${i + 1}`).join(', ');

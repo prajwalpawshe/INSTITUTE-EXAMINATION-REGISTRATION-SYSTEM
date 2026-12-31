@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, download, rupees } from '../api.js';
+import { toJpeg } from '../upload.js';
 
 function useLoad(fn) {
   const [state, setState] = useState({});
@@ -229,20 +230,34 @@ const GROUPS = [
   ['Education', [['qualification', 'Highest qualification'], ['school', 'School / college / institute'], ['passing_year', 'Passing year', 'number'], ['marks', 'Marks / percentage', 'number']]],
 ];
 
+const UPLOADS = [
+  ['photo', 'Passport photograph', 'Recent, front-facing, plain background.', { width: 350, height: 450, ratio: 35 / 45 }],
+  ['signature', 'Signature', 'Sign in dark ink on white paper and crop close.', { width: 500, height: 200 }],
+];
+
 export function Register() {
   const eligibility = JSON.parse(sessionStorage.getItem('eligibility') || 'null');
   const [data, setData] = useState({ email: eligibility?.email ?? '' });
+  const [files, setFiles] = useState({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
   const set = (key, value) => setData((d) => ({ ...d, [key]: value }));
   const [exam, examError] = useLoad(getExam);
 
+  async function pick(key, options, input) {
+    setError('');
+    const file = input.files[0];
+    let image;
+    try { image = file && (await toJpeg(file, options)); } catch (err) { input.value = ''; setError(err.message); }
+    setFiles((f) => ({ ...f, [key]: image }));
+  }
+
   async function save(e) {
     e.preventDefault();
     setBusy(true); setError('');
     try {
-      const r = await api('/applications', { body: { data, token: eligibility?.token } });
+      const r = await api('/applications', { body: { data, token: eligibility?.token, ...files } });
       navigate(`/application/${r.id}#key=${r.access_token}`);
     } catch (err) { setError(err.message); setBusy(false); }
   }
@@ -281,6 +296,22 @@ export function Register() {
         {GROUPS.map(([title, fields]) => (
           <section key={title} className="card"><h3><span className="num">{String(GROUPS.findIndex((g) => g[0] === title) + 1).padStart(2, '0')}</span>{title}</h3><div className="grid">{fields.map(field)}</div></section>
         ))}
+        <section className="card">
+          <h3><span className="num">04</span>Photograph and signature</h3>
+          <p className="muted">Printed on your admit card and checked at the exam centre.
+            {exam.mock_payments && <strong> This is a demo, so please do not upload your real photo or signature.</strong>}</p>
+          <div className="grid">
+            {UPLOADS.map(([key, label, hint, options]) => (
+              <div key={key} className="upload">
+                <label>{label}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" required onChange={(e) => pick(key, options, e.target)} />
+                </label>
+                <div className={`preview ${key}`}>{files[key] ? <img src={files[key]} alt={`Your ${label.toLowerCase()}`} /> : <span>Preview</span>}</div>
+                <p className="muted">{hint}</p>
+              </div>
+            ))}
+          </div>
+        </section>
         <section className="card">
           <label className="option"><input type="checkbox" required checked={!!data.declaration} onChange={(e) => set('declaration', e.target.checked)} />
             <span>My details are accurate and I accept the exam rules, privacy notice and refund policy shown on the <Link to="/" target="_blank">exam page</Link>.</span></label>

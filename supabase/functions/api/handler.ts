@@ -47,6 +47,15 @@ export function cleanApplication(d: any) {
   return out;
 }
 
+// Accepts a JPEG data URL and returns its base64 body.
+export function cleanImage(value: unknown, label: string, maxBytes: number): string {
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(String(value ?? ''));
+  if (!m) throw bad(`Upload your ${label}.`);
+  if (m[1].length > (maxBytes * 4) / 3) throw bad(`The ${label} image is too large.`);
+  if (!m[1].startsWith('/9j/')) throw bad(`The ${label} is not a valid JPEG image.`);
+  return m[1];
+}
+
 export function toCsv(rows: App[], columns: string[]): string {
   const cell = (v: unknown) => {
     let s = String(v ?? '');
@@ -69,12 +78,14 @@ export function createHandler(deps: Deps) {
   const file = (body: any, type: string, name: string) =>
     new Response(body, { headers: { ...cors, 'content-type': type, 'content-disposition': `attachment; filename="${name}"` } });
 
+  const pdfFor = async (app: App) => admitCardPdf({ ...app, ...(await rpc('get_application_files', { p_id: app.id })) }, siteUrl);
+
   async function send(kind: Parameters<typeof emailFor>[0], applicationId: string): Promise<boolean> {
     const app = await rpc('application_view', { p_id: applicationId });
     const mail = emailFor(kind, app, siteUrl);
     try {
       if (kind === 'confirmation' || kind === 'date_change') {
-        mail.attachment = { name: `admit-card-${app.roll_number}.pdf`, bytes: await admitCardPdf(app, siteUrl) };
+        mail.attachment = { name: `admit-card-${app.roll_number}.pdf`, bytes: await pdfFor(app) };
       }
       const ref = await deps.mail(mail);
       await rpc('log_email', { p_app: applicationId, p_to: app.email, p_template: kind, p_status: 'sent', p_ref: ref });
@@ -97,7 +108,7 @@ export function createHandler(deps: Deps) {
 
   async function admitCard(app: App) {
     if (app.status !== 'confirmed') throw bad('The admit card is available only for confirmed registrations.');
-    const pdf = await admitCardPdf(app, siteUrl);
+    const pdf = await pdfFor(app);
     await rpc('record_admit_card', { p_app: app.id });
     return file(pdf, 'application/pdf', `admit-card-${app.roll_number}.pdf`);
   }
@@ -154,7 +165,10 @@ export function createHandler(deps: Deps) {
       if (what === 'cycle') return json(await rpc('admin_save_cycle', { p_admin: user, p_data: body }));
       if (what === 'slot') return json(await rpc('admin_save_slot', { p_admin: user, p_data: body }));
       if (what === 'question') return json(await rpc('admin_save_question', { p_admin: user, p_data: body }));
-      if (what === 'attendance') return json(await rpc('admin_attendance', { p_admin: user, p_roll: body.roll_number, p_slot: body.slot_id || null }));
+      if (what === 'attendance') {
+        const app = await rpc('admin_attendance', { p_admin: user, p_roll: body.roll_number, p_slot: body.slot_id || null });
+        return json({ ...app, ...(await rpc('get_application_files', { p_id: app.id })) });
+      }
       if (what === 'remind') {
         const rows: App[] = await rpc('admin_applications', { p_slot: body.slot_id, p_status: 'confirmed' });
         let sent = 0;
@@ -198,7 +212,8 @@ export function createHandler(deps: Deps) {
     let body: any = {};
     if (req.method === 'POST') {
       const raw = await req.text();
-      if (raw.length > 50_000) throw new HttpError(413, 'Request too large.');
+      // Only the registration form carries images.
+      if (raw.length > (parts.join('/') === 'applications' ? 300_000 : 50_000)) throw new HttpError(413, 'Request too large.');
       try { body = raw ? JSON.parse(raw) : {}; } catch { throw bad('Invalid request.'); }
     }
     if (a === 'admin') return admin(req, url, parts.slice(1), body);
@@ -210,7 +225,10 @@ export function createHandler(deps: Deps) {
     }
     if (is('POST', 'test/submit')) return json(await rpc('submit_test', { p_attempt: body.attempt_id, p_answers: body.answers ?? {} }));
     if (is('POST', 'applications')) {
-      return json(await rpc('submit_application', { p_data: cleanApplication(body.data), p_token: body.token || null }));
+      return json(await rpc('save_application', {
+        p_data: cleanApplication(body.data), p_token: body.token || null,
+        p_photo: cleanImage(body.photo, 'photograph', 120_000), p_signature: cleanImage(body.signature, 'signature', 60_000),
+      }));
     }
     if (is('GET', 'verify/:id')) return json(await rpc('verify_admit', { p_token: b }));
 

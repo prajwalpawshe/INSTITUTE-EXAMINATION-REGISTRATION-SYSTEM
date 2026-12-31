@@ -50,7 +50,8 @@ npm run dev:web    # terminal 2, then open http://localhost:5173
 ## Before launch
 
 - Test the deployed function with Razorpay test mode and real email delivery. Neither has been run yet.
-- Not built: photo or document uploads, rate limiting or CAPTCHA, email ownership (OTP) check, admin MFA,
+- Candidate photos and signatures are stored in the database; delete them under your retention policy.
+- Not built: other document uploads, rate limiting or CAPTCHA, email ownership (OTP) check, admin MFA,
   email bounce tracking, seat or room allocation, separate payment receipt, and creating a second exam cycle from the dashboard.
 - Without an email check, someone can get extra screening attempts by using other addresses.
 - Confirm the exam rules, fee and refund policy, privacy notice, dates, capacity and Roll Number format. All seeded values are samples.
