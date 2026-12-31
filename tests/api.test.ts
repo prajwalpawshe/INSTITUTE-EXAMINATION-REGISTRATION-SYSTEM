@@ -2,7 +2,7 @@ import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { openDb } from '../server/db.ts';
 import { createHandler } from '../supabase/functions/api/handler.ts';
-import { hmacHex } from '../supabase/functions/api/services.ts';
+import { hmacHex, noGateway } from '../supabase/functions/api/services.ts';
 import type { Gateway, Mail, Payment } from '../supabase/functions/api/services.ts';
 
 let db: Awaited<ReturnType<typeof openDb>>;
@@ -213,4 +213,42 @@ test('admin: auth, search, export, move, attendance, cancel', async () => {
 
   await db.db.query("update admin_users set role = 'viewer'");
   assert.equal((await call('POST', '/admin/slot', { id: target.id, capacity: 5 }, admin)).status, 403);
+});
+
+test('staff can record a fee, edit a candidate and delete unused items', async () => {
+  await db.db.query("update admin_users set role = 'admin' where user_id = 'dev-admin'");
+  const offline = createHandler({ rpc: db.rpc, gateway: noGateway(), siteUrl: 'http://x', mail: async () => 'ok', emailConfigured: true, authUser: async () => 'dev-admin' });
+  const send = async (method: string, path: string, body?: unknown) => {
+    const r = await offline(new Request('http://x/api' + path, { method, headers: { authorization: 'Bearer t' }, body: body ? JSON.stringify(body) : undefined }));
+    return { status: r.status, body: await r.json() };
+  };
+  assert.equal((await send('GET', '/exam')).body.online_payments, false);
+  const over = (await send('GET', '/admin/overview')).body;
+  const cycle = over.cycles[0].id;
+  const made = await send('POST', '/admin/slot', { exam_cycle_id: cycle, exam_date: '2027-03-01', session: 'Evening', reporting_time: '4 PM', venue: 'Hall', capacity: 1, status: 'closed' });
+  assert.equal(made.status, 200, JSON.stringify(made.body));
+  const slotId = made.body;
+  const find = async () => (await send('GET', '/admin/overview')).body.slots.find((s: any) => s.id === slotId);
+  assert.equal((await find()).status, 'closed');
+  await send('POST', '/admin/slot', { ...(await find()), status: 'open' });
+
+  const app = (await db.rpc('submit_application', { p_data: JSON.stringify({ full_name: 'Offline Person', dob: '2001-01-01', email: 'offline@example.com', phone: '9999999999', address: 'a', qualification: 'q', school: 's', passing_year: 2019, marks: 50 }), p_token: (await passTest("offline@example.com")).token }));
+  const early = await send('POST', `/admin/applications/${app.id}/mark-paid`, { method: 'cash', note: 'R1' });
+  assert.match(early.body.error, /not chosen an exam date/);
+  await db.rpc('hold_slot', { p_id: app.id, p_access: app.access_token, p_slot: slotId });
+  assert.match((await send('POST', `/applications/${app.id}/order`)).body.error ?? '', /not open|not found/);
+  assert.equal((await send('POST', `/admin/applications/${app.id}/mark-paid`, { method: 'upi', note: 'R1' })).status, 200);
+  const view = (await send('GET', `/admin/applications/${app.id}`)).body;
+  assert.equal(view.status, 'confirmed');
+  assert.ok(view.roll_number);
+  assert.equal((await send('POST', `/admin/applications/${app.id}/mark-paid`, { method: 'upi', note: 'R2' })).status, 400);
+
+  await send('POST', `/admin/applications/${app.id}/update`, { ...view, full_name: 'Edited Person', alt_phone: '', gender: '' });
+  assert.equal((await send('GET', `/admin/applications/${app.id}`)).body.full_name, 'Edited Person');
+
+  assert.match((await send('POST', '/admin/slot-delete', { id: slotId })).body.error, /linked/);
+  const q = (await send('POST', '/admin/question', { exam_cycle_id: cycle, prompt: 'Temp?', options: ['a', 'b'], correct_index: 0, active: false })).body;
+  assert.equal((await send('GET', '/admin/overview')).body.questions.find((x: any) => x.id === q).active, false);
+  assert.equal((await send('POST', '/admin/question-delete', { id: q })).status, 200);
+  assert.equal((await send('POST', '/admin/cycle', { ...over.cycles[0], pass_mark: 99 })).status, 400);
 });

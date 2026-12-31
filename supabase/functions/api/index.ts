@@ -1,8 +1,8 @@
 // Production entry point (Supabase Edge Function).
-// Payments are real unless PAYMENT_MODE=demo is set AND no Razorpay key exists.
+// Until Razorpay keys are added, online payment is closed and staff record fees by hand.
 import { createClient } from '@supabase/supabase-js';
 import { createHandler } from './handler.ts';
-import { razorpay, resendMailer, simulatedGateway } from './services.ts';
+import { noGateway, razorpay, resendMailer } from './services.ts';
 
 declare const Deno: any;
 const env = (name: string) => {
@@ -11,8 +11,8 @@ const env = (name: string) => {
   return v;
 };
 
-const demo = Deno.env.get('PAYMENT_MODE') === 'demo' && !Deno.env.get('RAZORPAY_KEY_ID');
-const emailOff = demo && !Deno.env.get('RESEND_API_KEY');
+const online = !!Deno.env.get('RAZORPAY_KEY_ID');
+const emailOff = !Deno.env.get('RESEND_API_KEY');
 
 const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
 
@@ -22,8 +22,8 @@ Deno.serve(createHandler({
     if (error) throw error;
     return data;
   },
-  gateway: demo ? simulatedGateway()
-    : razorpay(env('RAZORPAY_KEY_ID'), env('RAZORPAY_KEY_SECRET'), env('RAZORPAY_WEBHOOK_SECRET')),
+  gateway: online ? razorpay(env('RAZORPAY_KEY_ID'), env('RAZORPAY_KEY_SECRET'), env('RAZORPAY_WEBHOOK_SECRET'))
+    : noGateway(),
   mail: emailOff ? async () => { throw new Error('Email is not configured'); }
     : resendMailer(env('RESEND_API_KEY'), env('EMAIL_FROM')),
   emailConfigured: !emailOff,

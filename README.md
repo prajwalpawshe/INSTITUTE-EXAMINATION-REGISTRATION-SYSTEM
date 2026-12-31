@@ -56,11 +56,10 @@ npm run dev:web    # terminal 2, then open http://localhost:5173
 - Without an email check, someone can get extra screening attempts by using other addresses.
 - Confirm the exam rules, fee and refund policy, privacy notice, dates, capacity and Roll Number format. All seeded values are samples.
 
-## Demo on GitHub Pages (no Razorpay yet)
+## Before Razorpay is connected
 
-1. Set the Edge Function secrets `PAYMENT_MODE=demo` and `SITE_URL=https://<user>.github.io/<repo>`, then deploy the function.
-2. Put `VITE_API_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.production.local`.
-3. Run `npm run deploy:pages`.
+Without `RAZORPAY_KEY_ID`, online payment is closed. Candidates register and choose a date, and staff record the fee
+under Admin → Candidates → View / record fee, which issues the Roll Number. Without `RESEND_API_KEY`, no email is sent.
+Adding the secrets switches both on; redeploy the function afterwards.
 
-In demo mode anyone can "pay" without money and no email is sent. To go live, delete `PAYMENT_MODE`, add the
-Razorpay and Resend secrets, redeploy, and clear the demo registrations.
+GitHub Pages publishing: set `SITE_URL`, then run `npm run deploy:pages`.

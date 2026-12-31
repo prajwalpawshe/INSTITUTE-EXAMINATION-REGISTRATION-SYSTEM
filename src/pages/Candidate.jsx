@@ -56,13 +56,9 @@ export function Home() {
   if (!exam) return <Loading error={error} />;
   const { cycle: c, slots } = exam;
   const info = [['Eligibility', c.eligibility_rules], ['Syllabus', c.syllabus], ['Instructions', c.instructions],
-    ['Refund and cancellation', c.refund_policy], ['Privacy', c.privacy_notice]];
+    ['Refund and cancellation', c.refund_policy], ['Privacy', c.privacy_notice]].filter(([, text]) => text);
   return (
     <>
-      {exam.mock_payments && (
-        <p className="notice demo"><strong>Demo site.</strong> Payments are simulated and this is not a real examination.
-          Please do not enter real personal details.</p>
-      )}
       <section className="hero">
         <p className="eyebrow">{c.institute_name}</p>
         <h1><Title text={c.title} /></h1>
@@ -120,11 +116,13 @@ export function Home() {
               <li>Arrive before the reporting time</li>
             </ul>
           </div>
-          <div className="card">
-            <h3><Title text="Need help?" /></h3>
-            <p>{c.contact_email}<br />{c.contact_phone}</p>
-            <p className="muted">The screening test is a preliminary check, not a formal qualification.</p>
-          </div>
+          {(c.contact_email || c.contact_phone) && (
+            <div className="card">
+              <h3><Title text="Need help?" /></h3>
+              <p>{c.contact_email}<br />{c.contact_phone}</p>
+              <p className="muted">The screening test is a preliminary check, not a formal qualification.</p>
+            </div>
+          )}
         </aside>
       </div>
 
@@ -134,7 +132,7 @@ export function Home() {
           ['How do I return to my application?', 'Use My application in the menu. You can also bookmark your application page; its address is private, so do not share it.'],
           ['What if my payment fails?', 'You can try again while your seat is held. If money was deducted but you have no Roll Number, contact the institute with your payment reference.'],
           ['Can I change my exam date?', 'Before paying, choose another available date. After confirmation, contact the institute.'],
-          ['Is the fee refundable?', c.refund_policy]].map(([q, a]) => (
+          ['Is the fee refundable?', c.refund_policy]].filter(([, a]) => a).map(([q, a]) => (
           <details key={q}><summary>{q}</summary><p>{a}</p></details>
         ))}
       </div>
@@ -299,8 +297,7 @@ export function Register() {
         ))}
         <section className="card">
           <h3><span className="num">04</span>Photograph and signature</h3>
-          <p className="muted">Printed on your admit card and checked at the exam centre.
-            {exam.mock_payments && <strong> This is a demo, so please do not upload your real photo or signature.</strong>}</p>
+          <p className="muted">Printed on your admit card and checked at the exam centre.</p>
           <div className="grid">
             {UPLOADS.map(([key, label, hint, options]) => (
               <div key={key} className="upload">
@@ -315,7 +312,7 @@ export function Register() {
         </section>
         <section className="card">
           <label className="option"><input type="checkbox" required checked={!!data.declaration} onChange={(e) => set('declaration', e.target.checked)} />
-            <span>My details are accurate and I accept the exam rules, privacy notice and refund policy shown on the <Link to="/" target="_blank">exam page</Link>.</span></label>
+            <span>My details are accurate and I accept the exam rules, privacy notice and refund policy in the <Link to="/policies" target="_blank">exam policies</Link>.</span></label>
           <Error_>{error}</Error_>
           <button disabled={busy}>Save and choose date</button>
         </section>
@@ -428,9 +425,15 @@ export function Application() {
           </div>
           <div className="card">
             <div className="total"><span>Registration fee</span><strong>{rupees(app.fee_paise)}</strong></div>
+            {app.exam_date && !held && <p>Chosen date: <strong>{day(app.exam_date)}</strong>, {app.session}</p>}
             <p className="muted">{held ? `Seat held until ${new Date(app.hold_expires_at).toLocaleTimeString()}.` : 'Select a date to hold your seat.'}</p>
-            <button className="block" disabled={busy || !held} onClick={pay}>Pay {rupees(app.fee_paise)}</button>
-            {order && (
+            {exam.online_payments ? (
+              <button className="block" disabled={busy || !held} onClick={pay}>Pay {rupees(app.fee_paise)}</button>
+            ) : (
+              <p className="notice">Online payment is not open yet. {app.slot_id ? 'Your date is noted. ' : 'Choose your date, then '}
+                Pay the fee to the institute, quoting reference <strong>{app.reference}</strong>. Your Roll Number is issued once staff record the payment.</p>
+            )}
+            {import.meta.env.DEV && order && (
               <div className="notice">
                 <p>Test mode: no money moves.</p>
                 <button disabled={busy} onClick={() => simulate('success')}>Simulate successful payment</button>

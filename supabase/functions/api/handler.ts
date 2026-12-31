@@ -150,7 +150,14 @@ export function createHandler(deps: Deps) {
     const listApps = () => rpc('admin_applications', { p_search: q('q'), p_slot: q('slot') || null, p_status: q('status') });
 
     if (req.method === 'GET') {
-      if (what === 'overview') return json(await rpc('admin_overview'));
+      if (what === 'overview') {
+        return json({ ...(await rpc('admin_overview')), email_enabled: deps.emailConfigured, online_payments: !gateway.offline });
+      }
+      if (what === 'applications' && id) {
+        const app = await rpc('admin_application', { p_id: id });
+        if (!app) throw new HttpError(404, 'Application not found.');
+        return json({ ...app, ...(await rpc('get_application_files', { p_id: id })) });
+      }
       if (what === 'applications') return json(await listApps());
       if (what === 'payments') return json(await rpc('admin_payments', { p_status: q('status') }));
       if (what === 'export') {
@@ -166,7 +173,12 @@ export function createHandler(deps: Deps) {
         return file(toCsv(rows, columns), 'text/csv; charset=utf-8', `${q('type')}.csv`);
       }
     } else {
-      if (what === 'cycle') return json(await rpc('admin_save_cycle', { p_admin: user, p_data: body }));
+      if (what === 'cycle') {
+        if (Number(body.pass_mark) > Number(body.question_count)) throw bad('The pass mark cannot be more than the questions per test.');
+        return json(await rpc('admin_save_cycle', { p_admin: user, p_data: body }));
+      }
+      if (what === 'slot-delete') return json(await rpc('admin_delete_slot', { p_admin: user, p_id: body.id }));
+      if (what === 'question-delete') return json(await rpc('admin_delete_question', { p_admin: user, p_id: body.id }));
       if (what === 'slot') return json(await rpc('admin_save_slot', { p_admin: user, p_data: body }));
       if (what === 'question') return json(await rpc('admin_save_question', { p_admin: user, p_data: body }));
       if (what === 'attendance') {
@@ -181,6 +193,15 @@ export function createHandler(deps: Deps) {
         return json({ sent, failed: rows.length - sent });
       }
       if (what === 'applications' && id) {
+        if (action === 'update') {
+          const data = cleanApplication({ ...body, declaration: true });
+          return json(await rpc('admin_update_candidate', { p_admin: user, p_id: id, p_data: data }));
+        }
+        if (action === 'mark-paid') {
+          const method = ['cash', 'upi', 'bank', 'cheque'].includes(body.method) ? body.method : 'cash';
+          await rpc('admin_mark_paid', { p_admin: user, p_id: id, p_method: method, p_note: String(body.note ?? '').slice(0, 100) });
+          return json({ emailed: await send('confirmation', id) });
+        }
         if (action === 'move') {
           await rpc('admin_move', { p_admin: user, p_id: id, p_slot: body.slot_id });
           return json({ emailed: await send('date_change', id) });
@@ -222,7 +243,7 @@ export function createHandler(deps: Deps) {
     }
     if (a === 'admin') return admin(req, url, parts.slice(1), body);
 
-    if (is('GET', 'exam')) return json({ ...(await rpc('get_public_exam')), mock_payments: gateway.mock });
+    if (is('GET', 'exam')) return json({ ...(await rpc('get_public_exam')), online_payments: !gateway.offline, email_enabled: deps.emailConfigured });
     if (is('POST', 'test/start')) {
       if (!/^\S+@\S+\.\S+$/.test(String(body.email ?? ''))) throw bad('Enter a valid email address.');
       return json(await rpc('start_test', { p_email: body.email }));

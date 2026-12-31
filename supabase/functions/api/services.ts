@@ -9,6 +9,8 @@ export type Mailer = (mail: Mail) => Promise<string>;
 export type Payment = { id: string; order_id: string; amount: number; currency: string; status: string; method?: string };
 export type Gateway = {
   mock: boolean;
+  /** No payment provider yet: staff record fees by hand. */
+  offline?: boolean;
   keyId: string;
   keySecret: string;
   webhookSecret: string;
@@ -33,14 +35,10 @@ export async function signatureMatches(secret: string, message: string, signatur
   return diff === 0;
 }
 
-// No money moves. Used locally, and on a demo deployment before Razorpay is connected.
-export function simulatedGateway(): Gateway {
-  return {
-    mock: true, keyId: 'mock', keySecret: '', webhookSecret: '',
-    createOrder: async () => `mock_order_${crypto.randomUUID()}`,
-    fetchPayment: async () => { throw new Error('No real gateway in demo mode'); },
-    capture: async (p) => p,
-  };
+// Used until Razorpay keys are added. It cannot take or confirm a payment.
+export function noGateway(): Gateway {
+  const closed = async (): Promise<never> => { throw new Error('APP:Online payment is not open yet.'); };
+  return { mock: false, offline: true, keyId: '', keySecret: '', webhookSecret: '', createOrder: closed, fetchPayment: closed, capture: closed };
 }
 
 export function razorpay(keyId: string, keySecret: string, webhookSecret: string): Gateway {
@@ -96,7 +94,8 @@ export function emailFor(kind: 'confirmation' | 'reminder' | 'date_change' | 'ca
     if (kind === 'confirmation') lines.push(`Fee paid: ${rupees(a.paid_paise)} | Payment reference: ${a.payment_id}`);
     lines.push('', a.instructions, '', `Admit card and status: ${statusLink(site, a)}`, '(Keep this link private.)');
   }
-  lines.push('', `Contact: ${a.contact_email} / ${a.contact_phone}`, '', 'Regards,', `Examination Team, ${a.institute_name}`);
+  const contact = [a.contact_email, a.contact_phone].filter(Boolean).join(' / ');
+  lines.push('', ...(contact ? [`Contact: ${contact}`, ''] : []), 'Regards,', `Examination Team, ${a.institute_name}`);
   return { to: a.email, subject: head[0], text: lines.join('\n') };
 }
 
@@ -153,7 +152,7 @@ export async function admitCardPdf(a: App, site: string): Promise<Uint8Array> {
   rect(0, 748, 595, 4, gold);
   fit(a.institute_name, L, 802, 360, 21, bold, white);
   fit(a.exam_title, L, 781, 360, 12, font, white);
-  fit(`${a.contact_email}  |  ${a.contact_phone}`, L, 764, 360, 8.5, font, rgb(0.72, 0.79, 0.92));
+  fit([a.contact_email, a.contact_phone].filter(Boolean).join("  |  "), L, 764, 360, 8.5, font, rgb(0.72, 0.79, 0.92));
   rect(430, 779, 125, 34, white);
   centre('ADMIT CARD', 492.5, 791, 13, bold);
 
