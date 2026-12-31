@@ -13,6 +13,16 @@ function useLoad(fn) {
 const getExam = () => api('/exam');
 const Error_ = ({ children }) => children ? <p className="error" role="alert">{children}</p> : null;
 
+const Loading = ({ error, retry }) => error ? (
+  <div className="narrow card center">
+    <h3>We could not load this page</h3>
+    <p className="error" role="alert">{error}</p>
+    <button onClick={retry ?? (() => location.reload())}>Try again</button>
+  </div>
+) : (
+  <div className="loading" role="status"><span className="spinner" />Loading…</div>
+);
+
 const seatLabel = (s) =>
   s.status !== 'open' ? 'Closed' : s.remaining === 0 ? 'Full' : s.remaining <= s.capacity * 0.1 ? 'Limited seats' : 'Available';
 
@@ -42,7 +52,7 @@ function Title({ text }) {
 
 export function Home() {
   const [exam, error] = useLoad(getExam);
-  if (!exam) return <Error_>{error}</Error_> ;
+  if (!exam) return <Loading error={error} />;
   const { cycle: c, slots } = exam;
   const info = [['Eligibility', c.eligibility_rules], ['Syllabus', c.syllabus], ['Instructions', c.instructions],
     ['Refund and cancellation', c.refund_policy], ['Privacy', c.privacy_notice]];
@@ -55,7 +65,7 @@ export function Home() {
       <section className="hero">
         <p className="eyebrow">{c.institute_name}</p>
         <h1><Title text={c.title} /></h1>
-        <p className="lead">Register online, choose your exam date and receive your admit card by email.</p>
+        <p className="lead">Register online, book your preferred exam date and download your admit card.</p>
         <p className="actions">
           <Link className="button light" to="/register">Register now</Link>
           {c.screening_required
@@ -70,6 +80,16 @@ export function Home() {
         <div><span>Screening test</span><strong>{c.question_count} in {Math.round(c.test_duration_seconds / 60)} min</strong></div>
         <div><span>Pass mark</span><strong>{c.pass_mark} of {c.question_count}</strong></div>
       </div>
+
+      <h2><Title text="How to apply" /></h2>
+      <ol className="process">
+        {[['Screening test', `${c.question_count} multiple-choice questions, ${Math.round(c.test_duration_seconds / 60)} minutes.`],
+          ['Your details', 'Personal, contact and education information.'],
+          ['Date and payment', `Your seat is held for ${c.hold_minutes} minutes while you pay.`],
+          ['Admit card', 'Get your Roll Number and download the PDF.']].map(([title, text]) => (
+          <li key={title} className="card"><strong>{title}</strong><p>{text}</p></li>
+        ))}
+      </ol>
 
       <h2><Title text="Choose your exam date" /></h2>
       <div className="dates">
@@ -92,13 +112,12 @@ export function Home() {
         </div>
         <aside>
           <div className="card">
-            <h3><Title text="How it works" /></h3>
-            <ol className="timeline">
-              <li>Pass the short screening test</li>
-              <li>Fill in your details</li>
-              <li>Choose a date and pay online</li>
-              <li>Get your Roll Number and admit card</li>
-            </ol>
+            <h3><Title text="On exam day" /></h3>
+            <ul className="checklist">
+              <li>Printed admit card</li>
+              <li>Original photo ID</li>
+              <li>Arrive before the reporting time</li>
+            </ul>
           </div>
           <div className="card">
             <h3><Title text="Need help?" /></h3>
@@ -106,6 +125,17 @@ export function Home() {
             <p className="muted">The screening test is a preliminary check, not a formal qualification.</p>
           </div>
         </aside>
+      </div>
+
+      <h2><Title text="Frequently asked questions" /></h2>
+      <div className="faq">
+        {[['How many times can I take the screening test?', `Up to ${c.max_attempts} attempts per email address.`],
+          ['How do I return to my application?', 'Bookmark your application page after saving your details. Its address is your private access, so do not share it.'],
+          ['What if my payment fails?', 'You can try again while your seat is held. If money was deducted but you have no Roll Number, contact the institute with your payment reference.'],
+          ['Can I change my exam date?', 'Before paying, choose another available date. After confirmation, contact the institute.'],
+          ['Is the fee refundable?', c.refund_policy]].map(([q, a]) => (
+          <details key={q}><summary>{q}</summary><p>{a}</p></details>
+        ))}
       </div>
     </>
   );
@@ -217,7 +247,7 @@ export function Register() {
     } catch (err) { setError(err.message); setBusy(false); }
   }
 
-  if (!exam) return <Error_>{examError}</Error_>;
+  if (!exam) return <Loading error={examError} />;
   if (exam.cycle.screening_required && !eligibility) return (
     <div className="narrow">
       <Steps current={0} />
@@ -321,7 +351,7 @@ export function Application() {
     if (outcome !== 'success') setMessage('Payment failed. You can try again while your seat is held.');
   });
 
-  if (!app) return <Error_>{message}</Error_>;
+  if (!app) return <Loading error={message} />;
   const held = app.hold_expires_at && new Date(app.hold_expires_at) > new Date();
   const open = ['pending_payment', 'processing', 'failed'].includes(app.status);
 
@@ -388,7 +418,7 @@ export function Verify() {
   const [r, setR] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => { api(`/verify/${token}`).then(setR, (e) => setError(e.message)); }, [token]);
-  if (!r) return <Error_>{error}</Error_>;
+  if (!r) return <Loading error={error} />;
   return (
     <div className="narrow card center">
       <div className={`mark ${r.valid ? 'good' : 'bad'}`}>{r.valid ? '✓' : '✕'}</div>

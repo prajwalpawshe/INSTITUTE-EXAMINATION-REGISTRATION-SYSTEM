@@ -105,7 +105,9 @@ export async function admitCardPdf(a: App, site: string): Promise<Uint8Array> {
   const page = doc.addPage([595, 842]);
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const navy = rgb(0.08, 0.19, 0.31);
+  const navy = rgb(0.06, 0.12, 0.24);
+  const rule = rgb(0.72, 0.76, 0.82);
+  const white = rgb(1, 1, 1);
   // The built-in PDF fonts only cover Latin characters.
   const clean = (s: unknown) => String(s ?? '-').replace(/[^\x20-\x7E\xA0-\xFF]/g, '?');
   let y = 780;
@@ -119,27 +121,49 @@ export async function admitCardPdf(a: App, site: string): Promise<Uint8Array> {
     if (line) { text(line, 50, size); y -= size + 4; }
   };
 
-  text(a.institute_name, 50, 20, bold); y -= 24;
-  text(`${a.exam_title} - Admit Card`, 50, 13); y -= 14;
-  page.drawLine({ start: { x: 50, y }, end: { x: 545, y }, thickness: 1.5, color: navy }); y -= 34;
-  for (const [label, value] of [
-    ['Candidate', a.full_name], ['Roll Number', a.roll_number], ['Application ref.', a.reference],
+  const line = (x1: number, y1: number, x2: number, y2: number) =>
+    page.drawLine({ start: { x: x1, y: y1 }, end: { x: x2, y: y2 }, thickness: 0.7, color: rule });
+  const box = (x: number, by: number, w: number, h: number) =>
+    page.drawRectangle({ x, y: by, width: w, height: h, borderColor: rule, borderWidth: 0.7 });
+  // Shrinks long values so they stay inside their cell.
+  const fit = (s: unknown, width: number) => Math.min(11, (11 * width) / font.widthOfTextAtSize(clean(s) || '-', 11));
+
+  page.drawRectangle({ x: 0, y: 742, width: 595, height: 100, color: navy });
+  page.drawText(clean(a.institute_name), { x: 50, y: 796, size: 20, font: bold, color: white });
+  page.drawText(clean(a.exam_title), { x: 50, y: 774, size: 12, font, color: white });
+  page.drawText('ADMIT CARD', { x: 455, y: 774, size: 14, font: bold, color: white });
+
+  const rows = [
+    ['Roll Number', a.roll_number], ['Candidate', a.full_name], ['Application ref.', a.reference],
     ['Exam date', a.exam_date], ['Session', a.session], ['Reporting time', a.reporting_time], ['Venue', a.venue],
-  ]) {
-    text(label, 50, 11, bold); text(value, 170); y -= 22;
-  }
+  ];
+  const top = 710, h = 28;
+  box(50, top - rows.length * h, 360, rows.length * h);
+  line(160, top, 160, top - rows.length * h);
+  rows.forEach(([label, value], i) => {
+    y = top - i * h - 18;
+    if (i) line(50, top - i * h, 410, top - i * h);
+    text(label, 58, 10, bold);
+    text(value, 168, fit(value, 234));
+  });
+  box(430, 580, 115, 130);
+  y = 650; text('Affix recent', 458, 9); y = 638; text('photograph', 460, 9);
 
   // QR holds only a random verification token, no candidate details.
   const qr = QRCode.create(`${site}/verify/${a.verify_token}`, { errorCorrectionLevel: 'M' });
-  const n = qr.modules.size, cell = 120 / n;
-  y -= 140;
+  const n = qr.modules.size, cell = 105 / n, qx = 435, qy = 455;
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
-    if (qr.modules.get(r, c)) page.drawRectangle({ x: 50 + c * cell, y: y + (n - 1 - r) * cell, width: cell, height: cell, color: navy });
+    if (qr.modules.get(r, c)) page.drawRectangle({ x: qx + c * cell, y: qy + (n - 1 - r) * cell, width: cell, height: cell, color: navy });
   }
-  y -= 30;
-  text('Instructions', 50, 12, bold); y -= 18;
+  y = 440; text('Scan to verify', 455, 9);
+
+  y = 410;
+  text('Instructions', 50, 13, bold); y -= 8; line(50, y, 545, y); y -= 20;
   wrap(a.instructions);
   y -= 10;
   wrap(`Contact: ${a.contact_email} / ${a.contact_phone}`);
+
+  line(50, 120, 220, 120); line(375, 120, 545, 120);
+  y = 105; text("Candidate's signature", 50, 10); text("Invigilator's signature", 375, 10);
   return await doc.save();
 }
