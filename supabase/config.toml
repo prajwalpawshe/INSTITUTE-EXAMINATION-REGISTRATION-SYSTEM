@@ -1,0 +1,4 @@
+# The API does its own authorisation (access tokens, signatures, admin JWT),
+# and Razorpay webhooks carry no Supabase JWT.
+[functions.api]
+verify_jwt = false
