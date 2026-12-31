@@ -76,6 +76,12 @@ async function webhook(order: string, paymentId: string, eventId: string, secret
 
 const slots = async () => (await call('GET', '/exam')).data.slots;
 
+test('CORS allows the origin even when the site is under a path', async () => {
+  const h = createHandler({ rpc: db.rpc, gateway, siteUrl: 'https://user.github.io/repo', mail: async () => '', authUser: async () => null });
+  const res = await h(new Request('http://x/api/exam', { method: 'OPTIONS' }));
+  assert.equal(res.headers.get('access-control-allow-origin'), 'https://user.github.io');
+});
+
 test('registration cannot skip the screening test', async () => {
   const r = await call('POST', '/applications', { data: form('skip@x.com') });
   assert.equal(r.status, 400);

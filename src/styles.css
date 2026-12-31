@@ -137,6 +137,7 @@ td select { padding: 6px 8px !important; font-size: 13px !important; margin: 0 !
 .row input, .row select { width: auto !important; flex: 1; min-width: 140px; }
 
 .notice { padding: 12px 16px; margin-top: 14px; background: var(--brand-soft); border: 1px solid #c7d7fe; border-radius: 10px; }
+.notice.demo { margin: 0 0 18px; background: #fffaeb; border-color: #fedf89; }
 .error { color: #b42318; background: #fef3f2; border: 1px solid #fecdca; border-radius: 9px; padding: 9px 14px; }
 
 /* Typography */

@@ -9,7 +9,7 @@ import '@fontsource-variable/jetbrains-mono';
 import './styles.css';
 
 createRoot(document.getElementById('root')).render(
-  <BrowserRouter>
+  <BrowserRouter basename={import.meta.env.BASE_URL}>
     <header className="topbar">
       <div className="wrap">
         <Link to="/" className="brand">
@@ -32,6 +32,6 @@ createRoot(document.getElementById('root')).render(
         <Route path="*" element={<p>Page not found.</p>} />
       </Routes>
     </main>
-    <footer><div className="wrap">Online examination registration · Payments processed securely by Razorpay</div></footer>
+    <footer><div className="wrap">Online examination registration</div></footer>
   </BrowserRouter>,
 );

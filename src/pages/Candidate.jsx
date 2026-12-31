@@ -48,6 +48,10 @@ export function Home() {
     ['Refund and cancellation', c.refund_policy], ['Privacy', c.privacy_notice]];
   return (
     <>
+      {exam.mock_payments && (
+        <p className="notice demo"><strong>Demo site.</strong> Payments are simulated and this is not a real examination.
+          Please do not enter real personal details.</p>
+      )}
       <section className="hero">
         <p className="eyebrow">{c.institute_name}</p>
         <h1><Title text={c.title} /></h1>

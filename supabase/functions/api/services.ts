@@ -33,6 +33,16 @@ export async function signatureMatches(secret: string, message: string, signatur
   return diff === 0;
 }
 
+// No money moves. Used locally, and on a demo deployment before Razorpay is connected.
+export function simulatedGateway(): Gateway {
+  return {
+    mock: true, keyId: 'mock', keySecret: '', webhookSecret: '',
+    createOrder: async () => `mock_order_${crypto.randomUUID()}`,
+    fetchPayment: async () => { throw new Error('No real gateway in demo mode'); },
+    capture: async (p) => p,
+  };
+}
+
 export function razorpay(keyId: string, keySecret: string, webhookSecret: string): Gateway {
   async function call(path: string, body?: unknown) {
     const res = await fetch('https://api.razorpay.com/v1' + path, {

@@ -59,7 +59,8 @@ export function toCsv(rows: App[], columns: string[]): string {
 export function createHandler(deps: Deps) {
   const { rpc, gateway, siteUrl } = deps;
   const cors = {
-    'access-control-allow-origin': siteUrl,
+    // The site may live under a path (GitHub Pages); CORS wants the origin only.
+    'access-control-allow-origin': new URL(siteUrl).origin,
     'access-control-allow-headers': 'content-type, authorization, apikey, x-access-token, x-client-info',
     'access-control-allow-methods': 'GET, POST, OPTIONS',
   };
