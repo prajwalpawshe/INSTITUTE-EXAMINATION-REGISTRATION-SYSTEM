@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { SpeedInsights } from '@vercel/speed-insights/react';
 import { Home, Test, Register, Application, Verify } from './pages/Candidate.jsx';
 import Admin from './pages/Admin.jsx';
 import Find from './pages/Find.jsx';
@@ -77,6 +78,7 @@ function App() {
       </div>
       <div className="wrap legal">© {new Date().getFullYear()} {name}</div>
     </footer>
+    <SpeedInsights />
     </>
   );
 }
